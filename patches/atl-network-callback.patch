@@ -1,0 +1,136 @@
+diff --git a/src/api-impl-jni/generated_headers/android_net_ConnectivityManager.h b/src/api-impl-jni/generated_headers/android_net_ConnectivityManager.h
+index 48905689..af6f626b 100644
+--- a/src/api-impl-jni/generated_headers/android_net_ConnectivityManager.h
++++ b/src/api-impl-jni/generated_headers/android_net_ConnectivityManager.h
+@@ -9,11 +9,11 @@ extern "C" {
+ #endif
+ /*
+  * Class:     android_net_ConnectivityManager
+- * Method:    registerNetworkCallback
+- * Signature: (Landroid/net/NetworkRequest;Landroid/net/ConnectivityManager/NetworkCallback;)V
++ * Method:    nativeRegisterNetworkCallback
++ * Signature: (Landroid/net/ConnectivityManager/NetworkCallback;)V
+  */
+-JNIEXPORT void JNICALL Java_android_net_ConnectivityManager_registerNetworkCallback
+-  (JNIEnv *, jobject, jobject, jobject);
++JNIEXPORT void JNICALL Java_android_net_ConnectivityManager_nativeRegisterNetworkCallback
++  (JNIEnv *, jobject, jobject);
+ 
+ /*
+  * Class:     android_net_ConnectivityManager
+diff --git a/src/api-impl-jni/net/android_net_ConnectivityManager.c b/src/api-impl-jni/net/android_net_ConnectivityManager.c
+index 94d9bf67..b21175c4 100644
+--- a/src/api-impl-jni/net/android_net_ConnectivityManager.c
++++ b/src/api-impl-jni/net/android_net_ConnectivityManager.c
+@@ -27,7 +27,7 @@ static void on_network_changed(GNetworkMonitor *self, gboolean network_available
+ 		(*env)->ExceptionDescribe(env);
+ }
+ 
+-JNIEXPORT void JNICALL Java_android_net_ConnectivityManager_registerNetworkCallback(JNIEnv *env, jobject this, jobject request, jobject callback)
++JNIEXPORT void JNICALL Java_android_net_ConnectivityManager_nativeRegisterNetworkCallback(JNIEnv *env, jobject this, jobject callback)
+ {
+ 	g_signal_connect(g_network_monitor_get_default(), "network-changed", G_CALLBACK(on_network_changed), _REF(callback));
+ }
+diff --git a/src/api-impl/android/net/ConnectivityManager.java b/src/api-impl/android/net/ConnectivityManager.java
+index dd9dd7e7..ef369610 100644
+--- a/src/api-impl/android/net/ConnectivityManager.java
++++ b/src/api-impl/android/net/ConnectivityManager.java
+@@ -2,17 +2,20 @@ package android.net;
+ 
+ import android.atl.annotation.Export;
+ import android.os.Handler;
++import android.os.Looper;
+ 
+ class ProxyInfo {}
+ 
+ public class ConnectivityManager {
+ 
+-	public class NetworkCallback {
++	public static class NetworkCallback {
+ 		@Export
+ 		public void onAvailable(Network network) {}
+ 
+ 		@Export
+ 		public void onLost(Network network) {}
++
++		public void onCapabilitiesChanged(Network network, NetworkCapabilities capabilities) {}
+ 	}
+ 
+ 	public NetworkInfo getNetworkInfo(int networkType) {
+@@ -23,7 +26,34 @@ public class ConnectivityManager {
+ 		return new NetworkInfo(nativeGetNetworkAvailable());
+ 	}
+ 
+-	public native void registerNetworkCallback(NetworkRequest request, NetworkCallback callback);
++	public void registerNetworkCallback(NetworkRequest request, NetworkCallback callback) {
++		nativeRegisterNetworkCallback(callback);
++		announceNetwork(callback, new Handler(Looper.getMainLooper()));
++	}
++
++	private native void nativeRegisterNetworkCallback(NetworkCallback callback);
++
++	/* Android reports a network that is already up as soon as a callback is
++	 * registered; waiting for a change would leave the app "offline" forever.
++	 * GNetworkMonitor answers "no" until it has finished starting, so ask again
++	 * for a few seconds. */
++	private void announceNetwork(final NetworkCallback callback, final Handler handler) {
++		handler.post(new Runnable() {
++			private int attempts = 0;
++
++			@Override
++			public void run() {
++				if (!nativeGetNetworkAvailable()) {
++					if (++attempts < 30)
++						handler.postDelayed(this, 100);
++					return;
++				}
++				Network network = new Network();
++				callback.onAvailable(network);
++				callback.onCapabilitiesChanged(network, getNetworkCapabilities(network));
++			}
++		});
++	}
+ 
+ 	public void unregisterNetworkCallback(NetworkCallback callback) {}
+ 
+@@ -50,6 +80,10 @@ public class ConnectivityManager {
+ 
+ 		NetworkCapabilities capabilities = new NetworkCapabilities();
+ 		capabilities.addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
++		// what apps wait for before they download
++		capabilities.addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
++		capabilities.addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING);
++		capabilities.addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED);
+ 
+ 		if (!isActiveNetworkMetered())
+ 			capabilities.addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+@@ -59,9 +93,14 @@ public class ConnectivityManager {
+ 		return capabilities;
+ 	}
+ 
+-	public void registerDefaultNetworkCallback(NetworkCallback cb, Handler hdl) {}
++	public void registerDefaultNetworkCallback(NetworkCallback cb, Handler hdl) {
++		nativeRegisterNetworkCallback(cb);
++		announceNetwork(cb, hdl);
++	}
+ 
+-	public void registerDefaultNetworkCallback(NetworkCallback cb) {}
++	public void registerDefaultNetworkCallback(NetworkCallback cb) {
++		registerDefaultNetworkCallback(cb, new Handler(Looper.getMainLooper()));
++	}
+ 
+ 	public ProxyInfo getDefaultProxy() { return null; }
+ 
+diff --git a/src/api-impl/android/net/NetworkInfo.java b/src/api-impl/android/net/NetworkInfo.java
+index 75fba76d..f9d21cee 100644
+--- a/src/api-impl/android/net/NetworkInfo.java
++++ b/src/api-impl/android/net/NetworkInfo.java
+@@ -55,7 +55,7 @@ public class NetworkInfo {
+ 	}
+ 
+ 	public boolean isAvailable() {
+-		return false;
++		return state == State.CONNECTED;
+ 	}
+ 
+ 	public DetailedState getDetailedState() {

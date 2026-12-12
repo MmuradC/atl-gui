@@ -1,0 +1,91 @@
+diff --git a/src/api-impl/android/app/Activity.java b/src/api-impl/android/app/Activity.java
+index 9c7d4b8e..268d56af 100644
+--- a/src/api-impl/android/app/Activity.java
++++ b/src/api-impl/android/app/Activity.java
+@@ -51,6 +51,9 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, La
+ 	private Activity resultActivity;
+ 	private int resultRequestCode;
+ 	private boolean paused = false;
++	/* how far the lifecycle has got, for fragments added along the way */
++	boolean started = false;
++	boolean resumed = false;
+ 	private CharSequence title = null;
+ 	List<Fragment> fragments = new ArrayList<>();
+ 	boolean destroyed = false;
+@@ -171,6 +174,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, La
+ 		for (Fragment fragment : fragments) {
+ 			fragment.onStart();
+ 		}
++		started = true;
+ 
+ 		return;
+ 	}
+@@ -190,6 +194,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, La
+ 		}
+ 
+ 		paused = false;
++		resumed = true;
+ 		return;
+ 	}
+ 
+@@ -208,6 +213,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, La
+ 		}
+ 
+ 		paused = true;
++		resumed = false;
+ 		return;
+ 	}
+ 
+@@ -218,6 +224,7 @@ public class Activity extends ContextThemeWrapper implements Window.Callback, La
+ 		for (Fragment fragment : fragments) {
+ 			fragment.onStop();
+ 		}
++		started = false;
+ 
+ 		return;
+ 	}
+diff --git a/src/api-impl/android/app/FragmentTransaction.java b/src/api-impl/android/app/FragmentTransaction.java
+index 7bc1457a..f1bc2bb6 100644
+--- a/src/api-impl/android/app/FragmentTransaction.java
++++ b/src/api-impl/android/app/FragmentTransaction.java
+@@ -81,7 +81,11 @@ public class FragmentTransaction {
+ 		}
+ 		fragment.onViewCreated(fragment.view, null);
+ 		fragment.onActivityCreated(null);
+-		fragment.onStart();
+-		fragment.onResume();
++		// A fragment added while the activity is still being created must not run
++		// ahead of it: onStart/onResume of the activity pick it up later.
++		if (activity.started)
++			fragment.onStart();
++		if (activity.resumed)
++			fragment.onResume();
+ 	}
+ }
+diff --git a/src/api-impl/android/content/Context.java b/src/api-impl/android/content/Context.java
+index 88fed485..0f20975e 100644
+--- a/src/api-impl/android/content/Context.java
++++ b/src/api-impl/android/content/Context.java
+@@ -413,6 +413,22 @@ public abstract class Context {
+ 
+ 	public abstract boolean bindService(final Intent intent, final ServiceConnection serviceConnection, int flags);
+ 
++	/* API 29: the same, with the callbacks delivered on the caller's executor */
++	public boolean bindService(Intent intent, int flags, final java.util.concurrent.Executor executor, final ServiceConnection serviceConnection) {
++		return bindService(intent, new ServiceConnection() {
++			@Override
++			public void onServiceConnected(final ComponentName name, final android.os.IBinder service) {
++				// no lambda here: dx cannot translate invokedynamic
++				executor.execute(new Runnable() {
++					@Override
++					public void run() {
++						serviceConnection.onServiceConnected(name, service);
++					}
++				});
++			}
++		}, flags);
++	}
++
+ 	/* For use from native code */
+ 	@Export
+ 	static Activity resolveActivityInternal(Intent intent) throws ReflectiveOperationException {

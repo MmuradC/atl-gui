@@ -1,0 +1,31 @@
+diff --git a/src/api-impl-jni/text/android_text_Layout.c b/src/api-impl-jni/text/android_text_Layout.c
+--- a/src/api-impl-jni/text/android_text_Layout.c
++++ b/src/api-impl-jni/text/android_text_Layout.c
+@@ -41,7 +41,7 @@ JNIEXPORT jint JNICALL Java_android_text_Layout_native_1get_1height(JNIEnv *env,
+ 	PangoLayout *pango_layout = _PTR(layout);
+ 	PangoRectangle logical_rect;
+ 	pango_layout_get_extents(pango_layout, NULL, &logical_rect);
+-	return logical_rect.height / PANGO_SCALE;
++	return PANGO_PIXELS_CEIL(logical_rect.height);
+ }
+ 
+ JNIEXPORT jint JNICALL Java_android_text_Layout_native_1get_1line_1count(JNIEnv *env, jobject object, jlong layout)
+@@ -96,7 +96,7 @@ JNIEXPORT jint JNICALL Java_android_text_Layout_native_1get_1line_1bottom(JNIEnv
+ 	int baseline;
+ 	PangoRectangle logical_rect;
+ 	get_line_metrics(_PTR(layout), line, &baseline, &logical_rect);
+-	return baseline + PANGO_DESCENT(logical_rect) / PANGO_SCALE;
++	return baseline + PANGO_PIXELS_CEIL(PANGO_DESCENT(logical_rect));
+ }
+ 
+ JNIEXPORT jint JNICALL Java_android_text_Layout_native_1get_1line_1left(JNIEnv *env, jobject object, jlong layout, jint line)
+@@ -144,7 +144,7 @@ JNIEXPORT jint JNICALL Java_android_text_Layout_native_1get_1line_1descent(JNIEn
+ 	PangoLayout *pango_layout = _PTR(layout);
+ 	PangoLayoutLine *pango_line = pango_layout_get_line_readonly(pango_layout, line);
+ 	PangoRectangle logical_rect;
+ 	pango_layout_line_get_extents(pango_line, NULL, &logical_rect);
+-	return PANGO_DESCENT(logical_rect) / PANGO_SCALE;
++	return PANGO_PIXELS_CEIL(PANGO_DESCENT(logical_rect));
+ }
+ 
+ JNIEXPORT jint JNICALL Java_android_text_Layout_native_1get_1line_1for_1vertical(JNIEnv *env, jobject object, jlong layout, jint y)

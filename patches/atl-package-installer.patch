@@ -1,0 +1,444 @@
+diff --git a/src/api-impl/android/app/PendingIntent.java b/src/api-impl/android/app/PendingIntent.java
+index 2aa51f6b..85cec446 100644
+--- a/src/api-impl/android/app/PendingIntent.java
++++ b/src/api-impl/android/app/PendingIntent.java
+@@ -24,12 +24,29 @@ public class PendingIntent implements Parcelable {
+ 	}
+ 
+ 	public IntentSender getIntentSender() {
+-		return null;
++		return new IntentSender(this);
+ 	}
+ 
+-	public void send(Context context, int code, Intent intent) {}
++	public void send(Context context, int code, Intent fillIn) {
++		if (fillIn == null) {
++			send();
++			return;
++		}
++		// a copy, so that the extras of one delivery do not end up in the next
++		Bundle extras = new Bundle(intent.getExtras());
++		if (fillIn.getExtras() != null)
++			extras.putAll(fillIn.getExtras());
++		Intent target = new Intent(intent);
++		target.setPackage(intent.getPackage());
++		target.replaceExtras(extras);
++		dispatch(target);
++	}
+ 
+ 	public void send() {
++		dispatch(intent);
++	}
++
++	private void dispatch(Intent intent) {
+ 		Context context = ATLLoadedApp.getPrimaryApplication().getApplication();
+ 		if (type == 0) { // type Activity
+ 			context.startActivity(intent);
+diff --git a/src/api-impl/android/content/IntentSender.java b/src/api-impl/android/content/IntentSender.java
+index da23393d..d5c63108 100644
+--- a/src/api-impl/android/content/IntentSender.java
++++ b/src/api-impl/android/content/IntentSender.java
+@@ -1,6 +1,36 @@
+ package android.content;
+ 
+-public class IntentSender {
+-	public class SendIntentException extends Exception {
++import android.app.PendingIntent;
++import android.os.Bundle;
++import android.os.Handler;
++import android.os.Parcelable;
++import android.util.AndroidException;
++
++public class IntentSender implements Parcelable {
++	private final PendingIntent target;
++
++	/* only for PendingIntent.getIntentSender() */
++	public IntentSender(PendingIntent target) {
++		this.target = target;
++	}
++
++	public void sendIntent(Context context, int code, Intent intent, OnFinished onFinished, Handler handler) throws SendIntentException {
++		target.send(context, code, intent);
++	}
++
++	public String getCreatorPackage() {
++		return target.getCreatorPackage();
++	}
++
++	public interface OnFinished {
++		void onSendFinished(IntentSender sender, Intent intent, int resultCode, String resultData, Bundle resultExtras);
++	}
++
++	public static class SendIntentException extends AndroidException {
++		public SendIntentException() {}
++
++		public SendIntentException(String name) {
++			super(name);
++		}
+ 	}
+ }
+diff --git a/src/api-impl/android/content/pm/PackageInstaller.java b/src/api-impl/android/content/pm/PackageInstaller.java
+index a953cc5a..d9d3ff5d 100644
+--- a/src/api-impl/android/content/pm/PackageInstaller.java
++++ b/src/api-impl/android/content/pm/PackageInstaller.java
+@@ -1,16 +1,345 @@
+ package android.content.pm;
+ 
+-import java.util.Collections;
++import android.content.Intent;
++import android.content.IntentSender;
++import android.graphics.Bitmap;
++import android.net.Uri;
++import android.os.Handler;
++import android.os.Looper;
++import android.os.Parcelable;
++import android.util.Slog;
++import java.io.Closeable;
++import java.io.File;
++import java.io.FileInputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.OutputStream;
++import java.io.RandomAccessFile;
++import java.util.ArrayList;
++import java.util.HashMap;
+ import java.util.List;
++import java.util.Map;
++import java.util.Random;
+ 
++/**
++ * ATL runs one app per process, so there is no system here that could install
++ * another one. When ATL_PACKAGE_STAGING_DIR names a folder, the files of a
++ * committed session are left there instead, in a subfolder called
++ * session-&lt;id&gt;, for whoever started ATL to look at. ATL itself never opens
++ * or runs them. Without the variable, apps are told that they may not install
++ * packages.
++ */
+ public class PackageInstaller {
++	private static final String TAG = "PackageInstaller";
+ 
+-	public List getMySessions() {
+-		return Collections.emptyList();
++	public static final String EXTRA_SESSION_ID = "android.content.pm.extra.SESSION_ID";
++	public static final String EXTRA_PACKAGE_NAME = "android.content.pm.extra.PACKAGE_NAME";
++	public static final String EXTRA_STATUS = "android.content.pm.extra.STATUS";
++	public static final String EXTRA_STATUS_MESSAGE = "android.content.pm.extra.STATUS_MESSAGE";
++
++	public static final int STATUS_PENDING_USER_ACTION = -1;
++	public static final int STATUS_SUCCESS = 0;
++	public static final int STATUS_FAILURE = 1;
++	public static final int STATUS_FAILURE_BLOCKED = 2;
++	public static final int STATUS_FAILURE_ABORTED = 3;
++	public static final int STATUS_FAILURE_INVALID = 4;
++	public static final int STATUS_FAILURE_CONFLICT = 5;
++	public static final int STATUS_FAILURE_STORAGE = 6;
++	public static final int STATUS_FAILURE_INCOMPATIBLE = 7;
++
++	/* Apps start listening for the result after commit() returned, so it must
++	 * not arrive before that. Installing takes a moment on Android, too. */
++	private static final long RESULT_DELAY_MS = 250;
++
++	private static final Map<Integer, Session> sessions = new HashMap<>();
++	private static final Random random = new Random();
++
++	/** The folder for finished sessions, or null if installing is not enabled. */
++	static File getStagingDir() {
++		String path = System.getenv("ATL_PACKAGE_STAGING_DIR");
++		if (path == null || path.isEmpty())
++			return null;
++		File dir = new File(path);
++		return dir.isDirectory() ? dir : null;
++	}
++
++	public int createSession(SessionParams params) throws IOException {
++		File staging = getStagingDir();
++		if (staging == null)
++			throw new IOException("installing packages is not enabled");
++		synchronized (sessions) {
++			int id;
++			do {
++				id = 1 + random.nextInt(Integer.MAX_VALUE - 1);
++			} while (sessions.containsKey(id));
++			File partial = new File(staging, "session-" + id + ".part");
++			if (!partial.mkdir())
++				throw new IOException("could not create " + partial);
++			sessions.put(id, new Session(id, params, partial, new File(staging, "session-" + id)));
++			return id;
++		}
++	}
++
++	public Session openSession(int sessionId) throws IOException {
++		synchronized (sessions) {
++			Session session = sessions.get(sessionId);
++			if (session == null)
++				throw new SecurityException("Caller has no access to session " + sessionId);
++			return session;
++		}
++	}
++
++	public void abandonSession(int sessionId) {
++		Session session;
++		synchronized (sessions) {
++			session = sessions.get(sessionId);
++		}
++		if (session == null)
++			throw new SecurityException("Caller has no access to session " + sessionId);
++		session.abandon();
++	}
++
++	public SessionInfo getSessionInfo(int sessionId) {
++		synchronized (sessions) {
++			Session session = sessions.get(sessionId);
++			return session == null ? null : new SessionInfo(session);
++		}
++	}
++
++	public List<SessionInfo> getMySessions() {
++		List<SessionInfo> list = new ArrayList<>();
++		synchronized (sessions) {
++			for (Session session : sessions.values())
++				list.add(new SessionInfo(session));
++		}
++		return list;
++	}
++
++	public List<SessionInfo> getAllSessions() {
++		return getMySessions();
++	}
++
++	public void uninstall(String packageName, IntentSender statusReceiver) {
++		report(statusReceiver, 0, packageName, STATUS_FAILURE, "uninstalling is not supported");
+ 	}
+ 
+ 	public void registerSessionCallback(SessionCallback callback) {}
+ 
++	public void registerSessionCallback(SessionCallback callback, Handler handler) {}
++
++	public void unregisterSessionCallback(SessionCallback callback) {}
++
++	private static void report(final IntentSender receiver, int sessionId, String packageName, int status, String message) {
++		Slog.i(TAG, "session " + sessionId + " (" + packageName + "): status " + status + ", " + message);
++		if (receiver == null)
++			return;
++		final Intent result = new Intent();
++		result.putExtra(EXTRA_SESSION_ID, sessionId);
++		result.putExtra(EXTRA_PACKAGE_NAME, packageName);
++		result.putExtra(EXTRA_STATUS, status);
++		result.putExtra(EXTRA_STATUS_MESSAGE, message);
++		new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
++			@Override
++			public void run() {
++				try {
++					receiver.sendIntent(null, 0, result, null, null);
++				} catch (IntentSender.SendIntentException e) {
++					e.printStackTrace();
++				}
++			}
++		}, RESULT_DELAY_MS);
++	}
++
++	public static class Session implements Closeable {
++		private final int id;
++		private final SessionParams params;
++		private final File partial;
++		private final File done;
++		private float progress = 0;
++
++		Session(int id, SessionParams params, File partial, File done) {
++			this.id = id;
++			this.params = params;
++			this.partial = partial;
++			this.done = done;
++		}
++
++		private File file(String name) {
++			if (name.isEmpty() || name.equals(".") || name.equals("..") || name.indexOf('/') >= 0)
++				throw new IllegalArgumentException("Invalid name: " + name);
++			return new File(partial, name);
++		}
++
++		public OutputStream openWrite(String name, long offsetBytes, long lengthBytes) throws IOException {
++			RandomAccessFile file = new RandomAccessFile(file(name), "rw");
++			file.seek(offsetBytes);
++			return new SessionOutputStream(file);
++		}
++
++		public InputStream openRead(String name) throws IOException {
++			return new FileInputStream(file(name));
++		}
++
++		public void fsync(OutputStream out) throws IOException {
++			((SessionOutputStream)out).file.getFD().sync();
++		}
++
++		public String[] getNames() throws IOException {
++			String[] names = partial.list();
++			return names == null ? new String[0] : names;
++		}
++
++		public void setStagingProgress(float progress) {
++			this.progress = progress;
++		}
++
++		public void commit(IntentSender statusReceiver) {
++			synchronized (sessions) {
++				if (sessions.remove(id) == null)
++					throw new SecurityException("Session " + id + " is already finished");
++			}
++			// the rename is what tells the reader that all files are complete
++			if (partial.renameTo(done))
++				report(statusReceiver, id, params.appPackageName, STATUS_SUCCESS, "handed over in " + done);
++			else
++				report(statusReceiver, id, params.appPackageName, STATUS_FAILURE_STORAGE, "could not create " + done);
++		}
++
++		public void abandon() {
++			synchronized (sessions) {
++				if (sessions.remove(id) == null)
++					return;
++			}
++			File[] files = partial.listFiles();
++			if (files != null) {
++				for (File file : files)
++					file.delete();
++			}
++			partial.delete();
++		}
++
++		@Override
++		public void close() {}
++	}
++
++	private static class SessionOutputStream extends OutputStream {
++		final RandomAccessFile file;
++
++		SessionOutputStream(RandomAccessFile file) {
++			this.file = file;
++		}
++
++		@Override
++		public void write(int b) throws IOException {
++			file.write(b);
++		}
++
++		@Override
++		public void write(byte[] buffer, int offset, int count) throws IOException {
++			file.write(buffer, offset, count);
++		}
++
++		@Override
++		public void close() throws IOException {
++			file.close();
++		}
++	}
++
++	public static class SessionParams implements Parcelable {
++		public static final int MODE_FULL_INSTALL = 1;
++		public static final int MODE_INHERIT_EXISTING = 2;
++
++		final int mode;
++		String appPackageName;
++		CharSequence appLabel;
++		long size = -1;
++		int installReason = 0;
++
++		public SessionParams(int mode) {
++			this.mode = mode;
++		}
++
++		public void setAppPackageName(String appPackageName) {
++			this.appPackageName = appPackageName;
++		}
++
++		public void setAppLabel(CharSequence appLabel) {
++			this.appLabel = appLabel;
++		}
++
++		public void setSize(long sizeBytes) {
++			this.size = sizeBytes;
++		}
++
++		public void setInstallReason(int installReason) {
++			this.installReason = installReason;
++		}
++
++		public void setAppIcon(Bitmap appIcon) {}
++
++		public void setInstallLocation(int installLocation) {}
++
++		public void setOriginatingUri(Uri originatingUri) {}
++
++		public void setOriginatingUid(int originatingUid) {}
++
++		public void setReferrerUri(Uri referrerUri) {}
++
++		public void setRequireUserAction(int requireUserAction) {}
++
++		public void setPackageSource(int packageSource) {}
++
++		public void setRequestUpdateOwnership(boolean enable) {}
++	}
++
++	public static class SessionInfo implements Parcelable {
++		private final int sessionId;
++		private final SessionParams params;
++		private final float progress;
++
++		SessionInfo(Session session) {
++			this.sessionId = session.id;
++			this.params = session.params;
++			this.progress = session.progress;
++		}
++
++		public int getSessionId() {
++			return sessionId;
++		}
++
++		public String getAppPackageName() {
++			return params.appPackageName;
++		}
++
++		public CharSequence getAppLabel() {
++			return params.appLabel;
++		}
++
++		public int getMode() {
++			return params.mode;
++		}
++
++		public long getSize() {
++			return params.size;
++		}
++
++		public int getInstallReason() {
++			return params.installReason;
++		}
++
++		public float getProgress() {
++			return progress;
++		}
++
++		public boolean isActive() {
++			return true;
++		}
++
++		public boolean isPreApprovalRequested() {
++			return false;
++		}
++	}
++
+ 	public abstract static class SessionCallback {
+ 		public abstract void onActiveChanged(int sessionId, boolean active);
+ 
+diff --git a/src/api-impl/android/content/pm/PackageManager.java b/src/api-impl/android/content/pm/PackageManager.java
+index 82e54538..3012a6e2 100644
+--- a/src/api-impl/android/content/pm/PackageManager.java
++++ b/src/api-impl/android/content/pm/PackageManager.java
+@@ -3625,6 +3625,6 @@ public class PackageManager {
+ 	}
+ 
+ 	public boolean canRequestPackageInstalls() {
+-		return false;
++		return PackageInstaller.getStagingDir() != null;
+ 	}
+ }

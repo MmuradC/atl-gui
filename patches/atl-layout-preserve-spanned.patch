@@ -1,0 +1,12 @@
+diff --git a/src/api-impl/android/text/Layout.java b/src/api-impl/android/text/Layout.java
+--- a/src/api-impl/android/text/Layout.java
++++ b/src/api-impl/android/text/Layout.java
+@@ -35,7 +35,7 @@ public class Layout {
+ 				span.getSize(paint, text, spanned.getSpanStart(span), spanned.getSpanEnd(span), paint.getFontMetricsInt());
+ 		}
+ 		String str = text != null ? text.toString() : "";
+-		this.text = str;
++		this.text = text != null ? text : "";
+ 		this.paint = paint;
+ 		this.spacing_mult = spacingMult;
+ 		this.spacing_add = spacingAdd;

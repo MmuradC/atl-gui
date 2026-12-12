@@ -1,0 +1,14 @@
+diff --git a/src/api-impl/android/webkit/CookieManager.java b/src/api-impl/android/webkit/CookieManager.java
+--- a/src/api-impl/android/webkit/CookieManager.java
++++ b/src/api-impl/android/webkit/CookieManager.java
+@@ -24,6 +24,10 @@ public class CookieManager {
+ 
+ 	public void setCookie(String url, String value) {}
+ 
++	public void setCookie(String url, String value, ValueCallback callback) {
++		setCookie(url, value);
++	}
++
+ 	public void setAcceptCookie(boolean accept) {}
+ 
+ 	public boolean acceptThirdPartyCookies(WebView webview) {

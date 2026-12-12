@@ -1,0 +1,5 @@
+FROM localhost/atl32
+COPY api-impl.jar /usr/lib/java/dex/android_translation_layer/api-impl.jar
+COPY libtranslation_layer_main.so /usr/lib/java/dex/android_translation_layer/natives/
+COPY libc_bio.so.0 /usr/lib/libc_bio.so.0
+RUN mkdir -p /system /data /vendor

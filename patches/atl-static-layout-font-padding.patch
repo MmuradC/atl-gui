@@ -1,0 +1,38 @@
+--- a/src/api-impl/android/text/StaticLayout.java
++++ b/src/api-impl/android/text/StaticLayout.java
+@@ -2,6 +2,8 @@
+ 
+ public class StaticLayout extends Layout {
+ 
++	private boolean includePad;
++
+ 	public StaticLayout(CharSequence source, int bufstart, int bufend,
+ 	                    TextPaint paint, int outerwidth,
+ 	                    Alignment align, TextDirectionHeuristic textDir,
+@@ -25,6 +27,14 @@
+ 		super(source, paint, outerwidth, align, spacingmult, spacingadd);
+ 	}
+ 
++	@Override
++	public int getLineBottom(int line) {
++		int bottom = super.getLineBottom(line);
++		if (includePad && line == getLineCount() - 1)
++			bottom += getBottomPadding();
++		return bottom;
++	}
++
+ 	public static class Builder {
+ 		private StaticLayout layout;
+ 
+@@ -46,7 +56,10 @@
+ 
+ 		public Builder setLineSpacing(float add, float mult) { return this; }
+ 
+-		public Builder setIncludePad(boolean includepad) { return this; }
++		public Builder setIncludePad(boolean includepad) {
++			layout.includePad = includepad;
++			return this;
++		}
+ 
+ 		public Builder setBreakStrategy(int strategy) { return this; }
+ 

@@ -1,0 +1,4 @@
+FROM localhost/atl32
+RUN apk add -q sway grim font-dejavu && cp /usr/bin/sway /tmp/s && cat /tmp/s > /usr/bin/sway2 && chmod 755 /usr/bin/sway2 && rm /tmp/s
+RUN echo "@testing https://dl-cdn.alpinelinux.org/alpine/edge/testing" >> /etc/apk/repositories; apk add -q wlrctl || apk add -q wlrctl@testing
+RUN apk add -q gdb

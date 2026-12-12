@@ -1,0 +1,224 @@
+diff --git a/src/api-impl-jni/audio/android_media_AudioTrack.c b/src/api-impl-jni/audio/android_media_AudioTrack.c
+index 18becfca..0bb46ab2 100644
+--- a/src/api-impl-jni/audio/android_media_AudioTrack.c
++++ b/src/api-impl-jni/audio/android_media_AudioTrack.c
+@@ -1,6 +1,10 @@
+ #include <gtk/gtk.h>
+ 
+ #include <alsa/asoundlib.h>
++#include <pthread.h>
++#include <stdbool.h>
++#include <stdlib.h>
++#include <unistd.h>
+ #include <stdint.h>
+ #include <stdio.h>
+ 
+@@ -127,73 +131,76 @@ JNIEXPORT jint JNICALL Java_android_media_AudioTrack_getMinBufferSize(JNIEnv *en
+ 	return frames * num_channels * 2; // FIXME: 2 bytes = 16 bits (s16)
+ }
+ 
+-struct jni_callback_data {
++/* ALSA's async (SIGIO) handlers do not work on plugin devices such as
++ * pulse/pipewire, so a thread asks the app for data whenever there is room. */
++struct feeder {
+ 	JavaVM *jvm;
+-	jobject this;
+-	jclass this_class;
++	jobject track;
+ 	jobject listener;
+-	jint period_time;
++	snd_pcm_t *pcm;
++	pthread_t thread;
++	volatile bool quit;
+ };
+-void periodic_update_callback(snd_async_handler_t *pcm_callback)
+-{
+-	struct jni_callback_data *d = snd_async_handler_get_callback_private(pcm_callback);
+-	int getenv_ret;
+-	int attach_ret = -1;
+-
+-	//	printf("periodic_update_callback called!\n");
+ 
++static void *feeder_main(void *arg)
++{
++	struct feeder *d = arg;
+ 	JNIEnv *env;
+-	getenv_ret = (*d->jvm)->GetEnv(d->jvm, (void **)&env, JNI_VERSION_1_6);
+-
+-	//printf("!!!! GetEnv: %p getenv_ret: %d\n",env, getenv_ret);
+-	if (getenv_ret == JNI_EDETACHED) {
+-		printf("!!!! JNI_EDETACHED\n");
+-		attach_ret = (*d->jvm)->AttachCurrentThread(d->jvm, (void **)&env, NULL);
+-		// TODO error checking
++	snd_pcm_uframes_t buffer_size = 0, period_size = 0;
++
++	if ((*d->jvm)->AttachCurrentThread(d->jvm, (void **)&env, NULL) != JNI_OK)
++		return NULL;
++	snd_pcm_get_params(d->pcm, &buffer_size, &period_size);
++
++	while (!d->quit) {
++		if (snd_pcm_state(d->pcm) == SND_PCM_STATE_PAUSED) {
++			usleep(10000);
++			continue;
++		}
++		snd_pcm_sframes_t avail = snd_pcm_avail_update(d->pcm);
++		if (avail < 0) {
++			snd_pcm_recover(d->pcm, avail, 1);
++			usleep(2000);
++			continue;
++		}
++		if ((snd_pcm_uframes_t)avail < period_size) {
++			usleep(4000);
++			continue;
++		}
++		(*env)->CallVoidMethod(env, d->listener, handle_cache.audio_track_periodic_listener.onPeriodicNotification, d->track);
++		if ((*env)->ExceptionCheck(env))
++			(*env)->ExceptionDescribe(env);
++		if (snd_pcm_state(d->pcm) == SND_PCM_STATE_PREPARED && snd_pcm_avail_update(d->pcm) < (snd_pcm_sframes_t)buffer_size)
++			snd_pcm_start(d->pcm);
++		usleep(2000);
+ 	}
+ 
+-	if (d->listener)
+-		(*env)->CallVoidMethod(env, d->listener, handle_cache.audio_track_periodic_listener.onPeriodicNotification, d->this);
+-
+-	if ((*env)->ExceptionCheck(env))
+-		(*env)->ExceptionDescribe(env);
+-
+-	if (attach_ret == JNI_OK) // if we (succesfully) attached a thread, we should probably detach it now
+-		(*d->jvm)->DetachCurrentThread(d->jvm);
+-
+-	// microseconds to milliseconds
+-	//g_timeout_add (d->period_time / 1000 - 2, G_SOURCE_FUNC(helper_loop), d);
+-	//return G_SOURCE_REMOVE;
++	(*d->jvm)->DetachCurrentThread(d->jvm);
++	return NULL;
+ }
+ 
+ JNIEXPORT void JNICALL Java_android_media_AudioTrack_native_1play(JNIEnv *env, jobject this)
+ {
+-	jint period_time = _GET_INT_FIELD(this, "period_time");
+-
+-	// FIXME - this callback should probably be set up elsewhere
+-
+-	JavaVM *jvm;
+-	(*env)->GetJavaVM(env, &jvm);
+-
+-	struct jni_callback_data *callback_data = malloc(sizeof(struct jni_callback_data));
+-	callback_data->jvm = jvm;
+-	callback_data->this = _REF(this);
+-	callback_data->this_class = _REF(_CLASS(this));
+-	callback_data->listener = _REF(_GET_OBJ_FIELD(this, "periodic_update_listener", "Landroid/media/AudioTrack$OnPlaybackPositionUpdateListener;"));
+-	callback_data->period_time = period_time;
+-
+-	// microseconds to milliseconds
+-	//g_timeout_add (period_time / 1000, G_SOURCE_FUNC(helper_loop), callback_data);
+-
+-	/*--↓*/
+ 	snd_pcm_t *pcm_handle = _PTR(_GET_LONG_FIELD(this, "pcm_handle"));
+ 
+-	snd_async_handler_t *pcm_callback;
++	if (snd_pcm_state(pcm_handle) == SND_PCM_STATE_PAUSED)
++		snd_pcm_pause(pcm_handle, FALSE);
+ 
+-	snd_async_add_pcm_handler(&pcm_callback, pcm_handle, periodic_update_callback, callback_data);
+-	snd_pcm_start(pcm_handle);
+-	snd_pcm_pause(pcm_handle, FALSE);
+-	/*--↑*/
++	jobject listener = _GET_OBJ_FIELD(this, "periodic_update_listener", "Landroid/media/AudioTrack$OnPlaybackPositionUpdateListener;");
++	if (!listener) {
++		snd_pcm_start(pcm_handle);
++		return;
++	}
++	if (_GET_LONG_FIELD(this, "feeder"))
++		return;
++
++	struct feeder *d = calloc(1, sizeof(struct feeder));
++	(*env)->GetJavaVM(env, &d->jvm);
++	d->track = _REF(this);
++	d->listener = _REF(listener);
++	d->pcm = pcm_handle;
++	pthread_create(&d->thread, NULL, feeder_main, d);
++	_SET_LONG_FIELD(this, "feeder", _INTPTR(d));
+ }
+ 
+ static int write_frames(snd_pcm_t *pcm_handle, const void *buffer, int frames_to_write, float volume)
+@@ -247,6 +254,15 @@ JNIEXPORT void JNICALL Java_android_media_AudioTrack_native_1pause(JNIEnv *env,
+ JNIEXPORT void JNICALL Java_android_media_AudioTrack_native_1release(JNIEnv *env, jobject this)
+ {
+ 	snd_pcm_t *pcm_handle = _PTR(_GET_LONG_FIELD(this, "pcm_handle"));
++	struct feeder *d = _PTR(_GET_LONG_FIELD(this, "feeder"));
++	if (d) {
++		d->quit = true;
++		pthread_join(d->thread, NULL);
++		(*env)->DeleteGlobalRef(env, d->track);
++		(*env)->DeleteGlobalRef(env, d->listener);
++		free(d);
++		_SET_LONG_FIELD(this, "feeder", 0);
++	}
+ 	snd_pcm_close(pcm_handle);
+ }
+ 
+diff --git a/src/api-impl-jni/views/android_view_View.c b/src/api-impl-jni/views/android_view_View.c
+index cdfb8607..f7480d9b 100644
+--- a/src/api-impl-jni/views/android_view_View.c
++++ b/src/api-impl-jni/views/android_view_View.c
+@@ -148,12 +148,14 @@ static bool call_ontouch_callback(WrapperWidget *wrapper, int action, struct poi
+ 	jfloatArray coords = (*env)->NewFloatArray(env, num_pointers * 4);
+ 	for (int i = 0; i < num_pointers; i++) {
+ 		struct pointer *pointer = (struct pointer *)g_ptr_array_index(pointer_indices, i);
+-		(*env)->SetIntArrayRegion(env, ids, i, 1, &pointer->id);
++		/* Android numbers pointers from 0; internally 0 marks a free slot */
++		jint android_id = pointer->id - 1;
++		(*env)->SetIntArrayRegion(env, ids, i, 1, &android_id);
+ 		/* put in all four float values starting at coord_x */
+ 		(*env)->SetFloatArrayRegion(env, coords, 4 * i, 4, &pointer->coord_x);
+ 	}
+ 
+-	jobject motion_event = (*env)->NewObject(env, handle_cache.motion_event.class, handle_cache.motion_event.constructor, SOURCE_TOUCHSCREEN, action, timestamp, ids, coords);
++	jobject motion_event = (*env)->NewObject(env, handle_cache.motion_event.class, handle_cache.motion_event.constructor, SOURCE_TOUCHSCREEN, action, (jlong)timestamp, ids, coords);
+ 
+ 	ret = view_dispatch_motionevent(env, wrapper, phase, motion_event, event, action);
+ 
+@@ -165,7 +167,7 @@ static bool call_ontouch_callback(WrapperWidget *wrapper, int action, struct poi
+ static void call_hover_callback(jobject this, int action, float x, float y, float raw_x, float raw_y)
+ {
+ 	JNIEnv *env = get_jni_env();
+-	jobject motion_event = (*env)->NewObject(env, handle_cache.motion_event.class, handle_cache.motion_event.constructor_single, SOURCE_CLASS_POINTER, action, 0, x, y, x, y);
++	jobject motion_event = (*env)->NewObject(env, handle_cache.motion_event.class, handle_cache.motion_event.constructor_single, SOURCE_CLASS_POINTER, action, (jlong)0, x, y, x, y);
+ 	(*env)->CallBooleanMethod(env, this, handle_cache.view.dispatchHoverEvent, motion_event);
+ 	if ((*env)->ExceptionCheck(env))
+ 		(*env)->ExceptionDescribe(env);
+@@ -375,7 +377,7 @@ static gboolean scroll_cb(GtkEventControllerScroll *controller, gdouble dx, gdou
+ 	jobject motion_event = (*env)->NewObject(env, handle_cache.motion_event.class,
+ 	                                         handle_cache.motion_event.constructor_scroll,
+ 	                                         SOURCE_CLASS_POINTER, ACTION_SCROLL,
+-	                                         gdk_event_get_time(event), x, y, raw_x, raw_y, dx, -dy);
++	                                         (jlong)gdk_event_get_time(event), x, y, raw_x, raw_y, dx, -dy);
+ 
+ 	gboolean ret = (*env)->CallBooleanMethod(env, this, handle_cache.view.dispatchGenericMotionEvent, motion_event);
+ 	if ((*env)->ExceptionCheck(env))
+diff --git a/src/api-impl/android/media/AudioTrack.java b/src/api-impl/android/media/AudioTrack.java
+index c0faa793..c806559e 100644
+--- a/src/api-impl/android/media/AudioTrack.java
++++ b/src/api-impl/android/media/AudioTrack.java
+@@ -36,6 +36,7 @@ public class AudioTrack {
+ 	// mostly
+ 	static int frames;
+ 	OnPlaybackPositionUpdateListener periodic_update_listener;
++	long feeder; // native thread that requests audio data
+ 
+ 	native void native_constructor(int streamType, int sampleRateInHz, int num_channels, int audioFormat, int bufferSizeInBytes, int mode);
+ 	public AudioTrack(int streamType, int sampleRateInHz, int channelConfig, int audioFormat, int bufferSizeInBytes, int mode) {
+@@ -65,6 +66,11 @@ public class AudioTrack {
+ 		this.periodic_update_listener = listener;
+ 	}
+ 
++	public void setPlaybackPositionUpdateListener(OnPlaybackPositionUpdateListener listener, android.os.Handler handler) {
++		// the callback is driven by the native audio thread; the handler is not used
++		setPlaybackPositionUpdateListener(listener);
++	}
++
+ 	public int setPositionNotificationPeriod(int periodInFrames) {
+ 		System.out.println("\n\nAudioTrack.nsetPositionNotificationPeriod(" + periodInFrames + "); called\n\n\n\n");
+ 		return 0; // SUCCESS
