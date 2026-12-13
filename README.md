@@ -48,7 +48,6 @@ architectures and a warning for every risky permission.
 Developed and tested on Arch Linux. The unit tests also run on Ubuntu in CI; other
 distributions should work but are not tested by hand.
 
-
 `android-translation-layer`, `python-gobject`, `gtk4`, `libadwaita`, `bubblewrap`.
 Optional for the signature check: `python-cryptography`.
 
@@ -96,8 +95,6 @@ in ATL GUI. The fixes:
   them, e.g. for an empty text field); other bad line numbers are logged instead of crashing.
 - A rectangle drawn with `Paint.Style.STROKE` is now an outline, not a filled box. Compose's
   `Modifier.border` covered text fields with a solid grey or white block.
-
-
 
 ## Installing from inside an app
 
