@@ -34,9 +34,20 @@ ship x86 libraries start fast. ATL GUI adds checks, isolation and fixes around i
 - See and stop the app's output; the last run is kept in
   `~/.local/share/atl-gui/last.log`
 
+## Showcase
+
+Add an APK and see what it is before you run it: package, version, signature,
+architectures and a warning for every risky permission.
+
+![ATL GUI main window](docs/images/main-window.png)
+
 ## Installation
 
 ### Requirements
+
+Developed and tested on Arch Linux. The unit tests also run on Ubuntu in CI; other
+distributions should work but are not tested by hand.
+
 
 `android-translation-layer`, `python-gobject`, `gtk4`, `libadwaita`, `bubblewrap`.
 Optional for the signature check: `python-cryptography`.
