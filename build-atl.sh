@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Builds a patched copy of Android Translation Layer for the launcher.
+# Builds a patched copy of Android Translation Layer for ATL GUI.
 # Needs no root and leaves the installed package alone.
 #
 #   bash build-atl.sh
 #
-# Delete ~/.local/share/atl-launcher/atl-run to go back to the system one.
+# Delete ~/.local/share/atl-gui/atl-run to go back to the system one.
 # Needs the build tools of the android_translation_layer-git AUR package.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="${XDG_DATA_HOME:-$HOME/.local/share}/atl-launcher"
+root="${XDG_DATA_HOME:-$HOME/.local/share}/atl-gui"
 # Keep this path short: the Java compile command lines are very long.
 src="$root/atl-src"
 run="$root/atl-run"

@@ -9,7 +9,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from atl_launcher import apk, inbox, runner, signature
+from atl_gui import apk, inbox, runner, signature
 
 if signature.x509 is not None:
     from cryptography import x509
@@ -100,7 +100,7 @@ def sign(path, identity):
 
 
 class DataTest(unittest.TestCase):
-    """Gives each test its own empty folder and launcher data."""
+    """Gives each test its own empty folder and app data."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())

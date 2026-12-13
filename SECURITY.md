@@ -18,7 +18,7 @@ check shows that a file was not changed, not who signed it. See "Limits" in the 
 ## Reporting a vulnerability
 
 Please report it privately through GitHub's
-[private vulnerability reporting](https://github.com/MmuradC/atl-launcher/security/advisories/new)
+[private vulnerability reporting](https://github.com/MmuradC/atl-gui/security/advisories/new)
 (the **Security** tab → **Report a vulnerability**), not in a public issue.
 
 Include what you found, how to reproduce it, and which version and system you used.

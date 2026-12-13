@@ -12,7 +12,7 @@ from . import apk
 ATL = "android-translation-layer"
 # Where the package appears inside the sandbox. ART aborts (std::out_of_range)
 # on a very short path such as /tmp/app.apk, so keep this one long.
-SANDBOX_APP = "/tmp/atl-launcher-app"
+SANDBOX_APP = "/tmp/atl-gui-app"
 # Where a patched build is seen inside the sandbox.
 SANDBOX_BUILD = "/tmp/atl-build"
 # Where an app that may install others leaves their files (see inbox.py).
@@ -21,12 +21,12 @@ SANDBOX_INBOX = "/tmp/atl-inbox"
 
 # The podman image that holds a 32-bit ATL (see container32/).
 IMAGE = "localhost/atl32"
-CONTAINER_APP = "/tmp/atl-launcher-app"
+CONTAINER_APP = "/tmp/atl-gui-app"
 
 
 def data_root():
     base = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share"
-    return Path(base) / "atl-launcher"
+    return Path(base) / "atl-gui"
 
 
 def patched_build():
@@ -198,7 +198,7 @@ def container_ready():
 
 
 def container_name(package):
-    return "atl-launcher-" + safe_name(package)
+    return "atl-gui-" + safe_name(package)
 
 
 def container_command(path, package, network=False, width=None, height=None,

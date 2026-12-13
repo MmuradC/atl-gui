@@ -2,7 +2,7 @@
 # Usage: play.sh [space|freetime|space-1.2.2]
 # Runs the 32-bit ATL in a podman container (Intel GPU, network off).
 game=${1:-space}
-data=${ATL32_DATA:-$HOME/.local/share/atl-launcher/game-saves}
+data=${ATL32_DATA:-$HOME/.local/share/atl-gui/game-saves}
 mkdir -p "$data"
 exec podman run --rm --replace --name atl32-game --platform linux/386 --network none \
     --device /dev/dri/renderD128 \

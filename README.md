@@ -1,4 +1,4 @@
-<h1 align="center">ATL Launcher</h1>
+<h1 align="center">ATL GUI</h1>
 
 <p align="center">
   <b>A small GTK4 / libadwaita front end for Android Translation Layer</b>
@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
-  <a href="https://github.com/MmuradC/atl-launcher/actions/workflows/ci.yml"><img src="https://github.com/MmuradC/atl-launcher/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/MmuradC/atl-gui/actions/workflows/ci.yml"><img src="https://github.com/MmuradC/atl-gui/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 Runs Android APKs on Linux through
 [Android Translation Layer](https://gitlab.com/android_translation_layer/android_translation_layer)
 (ATL), which translates Android's API calls instead of emulating a phone, so apps that
-ship x86 libraries start fast. The launcher adds checks, isolation and fixes around it.
+ship x86 libraries start fast. ATL GUI adds checks, isolation and fixes around it.
 
 ## Features
 
@@ -32,7 +32,7 @@ ship x86 libraries start fast. The launcher adds checks, isolation and fixes aro
 - Check a package that a store app wants to install, and ask you first
 - Isolated run with `bubblewrap`, internet on/off, window size
 - See and stop the app's output; the last run is kept in
-  `~/.local/share/atl-launcher/last.log`
+  `~/.local/share/atl-gui/last.log`
 
 ## Installation
 
@@ -44,7 +44,7 @@ Optional for the signature check: `python-cryptography`.
 ### Usage
 
 ```bash
-./atl-launcher
+./atl-gui
 ```
 
 Add it to the application menu (undo with `--remove`):
@@ -69,7 +69,7 @@ python3 -m unittest discover -s tests
 
 `bash build-atl.sh` builds a separate copy of ATL with the fixes in `patches/`
 (no root needed, the installed package is not changed). Turn on **Use patched ATL**
-in the launcher. The fixes:
+in ATL GUI. The fixes:
 
 - Fragments added while a screen is being created no longer get an early `onStart`/`onResume`.
 - Added the missing `Context.bindService(Intent, int, Executor, ServiceConnection)`.
@@ -91,9 +91,9 @@ in the launcher. The fixes:
 ## Installing from inside an app
 
 With **Let the app install packages** on (off by default, needs isolation and the
-patched ATL), a store app can hand over a package. The launcher copies the files,
+patched ATL), a store app can hand over a package. ATL GUI copies the files,
 checks that the parts belong together and the signature, then asks you. An accepted
-package stays in `~/.local/share/atl-launcher/packages/` and does not run by itself.
+package stays in `~/.local/share/atl-gui/packages/` and does not run by itself.
 The same package name can never be used later with a different signature.
 
 ## Limits
@@ -112,10 +112,10 @@ The same package name can never be used later with a different signature.
 ## 32-bit games
 
 Apps that only have 32-bit x86 libraries (such as Angry Birds) cannot run in the
-host's ATL. The launcher detects them and turns on **Run in the 32-bit container**,
+host's ATL. ATL GUI detects them and turns on **Run in the 32-bit container**,
 which needs `podman` and the `localhost/atl32` image (see
 [container32/README.md](container32/README.md)). Saves are kept per package in
-`~/.local/share/atl-launcher/container-data/`.
+`~/.local/share/atl-gui/container-data/`.
 
 When an app fails, the output ends with a `[hint]` line for common causes (missing
 native library, Google Play services, Android APIs ATL does not have yet).

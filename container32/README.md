@@ -4,7 +4,7 @@ The host's ATL cannot load 32-bit game libraries (Angry Birds and similar).
 Here they run in an Alpine i386 container with a patched ATL.
 
 - `play.sh [space|freetime]`: opens the game in the container. Saves go to `ATL32_DATA`
-  (default `~/.local/share/atl-launcher/game-saves`).
+  (default `~/.local/share/atl-gui/game-saves`).
 - `patches/atl-32bit.patch`: AudioTrack (sound) and touch (jlong, pointer id) fixes.
 - `patches/bionic_translation-32bit.patch`: REL relocation and fflush/fsync fixes.
 - `Containerfile`: puts the built files (`api-impl.jar`, `libtranslation_layer_main.so`,

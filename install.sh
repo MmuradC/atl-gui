@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Adds "ATL Launcher" to the application menu for the current user.
+# Adds "ATL GUI" to the application menu for the current user.
 # `bash install.sh --remove` takes it out again.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-entry="$apps/io.github.mmuradc.AtlLauncher.desktop"
+entry="$apps/io.github.mmuradc.AtlGui.desktop"
 
 if [ "${1:-}" = "--remove" ]; then
   rm -f "$entry"
@@ -17,9 +17,9 @@ mkdir -p "$apps"
 cat > "$entry" <<EOF
 [Desktop Entry]
 Type=Application
-Name=ATL Launcher
+Name=ATL GUI
 Comment=Run APKs with Android Translation Layer
-Exec="$here/atl-launcher" %F
+Exec="$here/atl-gui" %F
 Icon=application-x-executable
 Terminal=false
 Categories=Utility;

@@ -14,7 +14,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import apk, inbox, runner  # noqa: E402
 
-APP_ID = "io.github.mmuradc.AtlLauncher"
+APP_ID = "io.github.mmuradc.AtlGui"
 
 
 class Library:
@@ -46,7 +46,7 @@ class Library:
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, application):
-        super().__init__(application=application, title="ATL Launcher",
+        super().__init__(application=application, title="ATL GUI",
                          default_width=900, default_height=640)
         self.library = Library()
         self.selected = None
@@ -78,7 +78,7 @@ class Window(Adw.ApplicationWindow):
 
         split = Adw.NavigationSplitView(
             sidebar=Adw.NavigationPage(child=sidebar, title="Apps"),
-            content=Adw.NavigationPage(child=content, title="ATL Launcher"))
+            content=Adw.NavigationPage(child=content, title="ATL GUI"))
         self.toasts = Adw.ToastOverlay(child=split)
         self.set_content(self.toasts)
 
