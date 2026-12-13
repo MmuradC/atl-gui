@@ -221,11 +221,13 @@ class Window(Adw.ApplicationWindow):
             subtitle="The copy built by build-atl.sh" if built else
                      "Not built yet (build-atl.sh)",
             active=built is not None, sensitive=built is not None)
-        ready = runner.container_ready()
+        problem = runner.container_problem()
+        ready = problem is None
         self.container = Adw.SwitchRow(
             title="Run in the 32-bit container",
-            subtitle="For apps with only 32-bit x86 libraries (podman)" if ready else
-                     "Needs podman and the localhost/atl32 image (see konteyner32/)",
+            subtitle="For apps with only 32-bit x86 libraries (podman)" if ready
+                     else problem,
+            subtitle_lines=0,
             active=ready and info.needs_container(), sensitive=ready)
         self.container.connect("notify::active", self.sync_options)
         self.installs = Adw.SwitchRow(

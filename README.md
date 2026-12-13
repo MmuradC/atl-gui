@@ -1,7 +1,30 @@
-# ATL Launcher
+<h1 align="center">ATL Launcher</h1>
 
-A small GTK4 / libadwaita front end for
-[Android Translation Layer](https://gitlab.com/android_translation_layer/android_translation_layer).
+<p align="center">
+  <b>A small GTK4 / libadwaita front end for Android Translation Layer</b>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+  <a href="https://github.com/MmuradC/atl-launcher/actions/workflows/ci.yml"><img src="https://github.com/MmuradC/atl-launcher/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="SECURITY.md">Security</a>
+</p>
+
+## Description
+
+Runs Android APKs on Linux through
+[Android Translation Layer](https://gitlab.com/android_translation_layer/android_translation_layer)
+(ATL), which translates Android's API calls instead of emulating a phone, so apps that
+ship x86 libraries start fast. The launcher adds checks, isolation and fixes around it.
+
+## Features
 
 - Add an APK (drag and drop or file chooser)
 - Package name, version, architecture, SHA-256, signature check and warnings
@@ -11,12 +34,14 @@ A small GTK4 / libadwaita front end for
 - See and stop the app's output; the last run is kept in
   `~/.local/share/atl-launcher/last.log`
 
-## Requirements
+## Installation
+
+### Requirements
 
 `android-translation-layer`, `python-gobject`, `gtk4`, `libadwaita`, `bubblewrap`.
 Optional for the signature check: `python-cryptography`.
 
-## Usage
+### Usage
 
 ```bash
 ./atl-launcher
@@ -34,6 +59,12 @@ Tests:
 python3 -m unittest discover -s tests
 ```
 
+## Documentation
+
+- [Changelog](CHANGELOG.md)
+- [32-bit container](konteyner32/README.md)
+- [Security policy](SECURITY.md)
+
 ## Patched ATL
 
 `bash build-atl.sh` builds a separate copy of ATL with the fixes in `patches/`
@@ -50,8 +81,12 @@ in the launcher. The fixes:
 - Added the `CookieManager.setCookie()` overload that takes a callback.
 - Text height and descent are rounded up.
 - `StaticLayout` applies the last line's bottom padding for `includeFontPadding`.
+- `Layout.getLineTop(getLineCount())` and `getLineBottom(-1)` work as on Android (Compose asks for
+  them, e.g. for an empty text field); other bad line numbers are logged instead of crashing.
+- A rectangle drawn with `Paint.Style.STROKE` is now an outline, not a filled box. Compose's
+  `Modifier.border` covered text fields with a solid grey or white block.
 
-The patches are under ATL's license (GPL-3.0-or-later).
+
 
 ## Installing from inside an app
 
@@ -71,6 +106,7 @@ The same package name can never be used later with a different signature.
 - XAPK and APKS archives cannot be opened directly.
 - Apps with Google Play copy protection do not run without Play; this cannot be bypassed.
 - D-Bus and X11 are not passed into the isolation, so some apps may fail to start.
+- Apps that ship only ARM libraries (for example the Unity game Shadow Fight 2) cannot run: ATL translates API calls, not CPU instructions.
 - Do not expect every APK to work in ATL.
 
 ## 32-bit games
@@ -83,3 +119,7 @@ which needs `podman` and the `localhost/atl32` image (see
 
 When an app fails, the output ends with a `[hint]` line for common causes (missing
 native library, Google Play services, Android APIs ATL does not have yet).
+
+## License
+
+MIT, see [LICENSE](LICENSE). The files in `patches/` are under ATL's license (GPL-3.0-or-later).

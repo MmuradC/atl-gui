@@ -162,16 +162,30 @@ def build(path, package, sandbox=True, network=True, width=None, height=None,
                            inbox=inbox)
 
 
-def container_ready():
-    """Whether podman and the 32-bit image are there."""
+def container_problem():
+    """Why the 32-bit container cannot be used, or None when it can."""
     podman = shutil.which("podman")
     if not podman:
-        return False
+        return "podman is not installed."
     try:
-        return subprocess.run([podman, "image", "exists", IMAGE], timeout=10,
-                              capture_output=True).returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
+        result = subprocess.run([podman, "image", "exists", IMAGE], timeout=10,
+                                capture_output=True, text=True)
+    except (OSError, subprocess.SubprocessError) as error:
+        return f"podman did not start: {error}"
+    if result.returncode == 0:
+        return None
+    error = result.stderr.strip()
+    if "overlay" in error:
+        return ("podman cannot use overlayfs. After a kernel update, restart the "
+                "computer.")
+    if error:
+        return error.splitlines()[0]
+    return f"The {IMAGE} image is missing (see konteyner32/)."
+
+
+def container_ready():
+    """Whether podman and the 32-bit image are there."""
+    return container_problem() is None
 
 
 def container_name(package):

@@ -1,0 +1,36 @@
+--- a/src/api-impl/android/text/Layout.java
++++ b/src/api-impl/android/text/Layout.java
+@@ -149,16 +149,27 @@
+ 		return native_get_line_for_offset(layout, offset);
+ 	}
+ 
++	/** Keeps a bad line number inside the text instead of crashing the app. */
++	private int clampLine(String method, int line) {
++		int count = getLineCount();
++		if (line >= 0 && line < count)
++			return line;
++		android.util.Log.w("Layout", method + "(" + line + ") with " + count + " lines");
++		return Math.max(0, Math.min(line, count - 1));
++	}
++
++	/* As on Android, getLineTop(getLineCount()) is the bottom of the text and
++	 * getLineBottom(-1) is its top; Compose asks for both. */
+ 	public int getLineTop(int line) {
+-		if (line < 0 || line >= getLineCount())
+-			throw new ArrayIndexOutOfBoundsException();
+-		return native_get_line_top(layout, line);
++		if (line == getLineCount() && line > 0)
++			return native_get_line_bottom(layout, line - 1);
++		return native_get_line_top(layout, clampLine("getLineTop", line));
+ 	}
+ 
+ 	public int getLineBottom(int line) {
+-		if (line < 0 || line >= getLineCount())
+-			throw new ArrayIndexOutOfBoundsException();
+-		return native_get_line_bottom(layout, line);
++		if (line == -1)
++			return getLineTop(0);
++		return native_get_line_bottom(layout, clampLine("getLineBottom", line));
+ 	}
+ 
+ 	public float getLineLeft(int line) {

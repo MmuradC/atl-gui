@@ -1,0 +1,30 @@
+# Runs the unit tests on every push to main and every pull request.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install optional dependencies
+        run: pip install cryptography
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Patches apply to ATL, in order
+        run: |
+          git clone --depth 1 https://gitlab.com/android_translation_layer/android_translation_layer.git atl
+          for p in patches/*.patch; do git -C atl apply "$p" || { echo "does not apply: $p"; exit 1; }; done
