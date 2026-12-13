@@ -7,9 +7,9 @@ cat > /tmp/sway.conf <<EOF
 output HEADLESS-1 resolution 1280x720
 default_border none
 EOF
-WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 sway2 -c /tmp/sway.conf > /ekran/sway.log 2>&1 &
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 sway2 -c /tmp/sway.conf > /screen/sway.log 2>&1 &
 sleep 3
 export WAYLAND_DISPLAY=$(cd $XDG_RUNTIME_DIR && ls | grep -E '^wayland-[0-9]+$' | head -1)
-/sanal/fare &
+/headless/pointer &
 sleep 1
-GDK_BACKEND=wayland android-translation-layer -w 1280 -h 720 -X -Xint /android-oyunlari/${OYUN:-space}.apk > /ekran/oyun.log 2>&1
+GDK_BACKEND=wayland android-translation-layer -w 1280 -h 720 -X -Xint /android-games/${GAME:-space}.apk > /screen/game.log 2>&1

@@ -19,7 +19,7 @@ SANDBOX_BUILD = "/tmp/atl-build"
 SANDBOX_INBOX = "/tmp/atl-inbox"
 
 
-# The podman image that holds a 32-bit ATL (see konteyner32/).
+# The podman image that holds a 32-bit ATL (see container32/).
 IMAGE = "localhost/atl32"
 CONTAINER_APP = "/tmp/atl-launcher-app"
 
@@ -180,7 +180,7 @@ def container_problem():
                 "computer.")
     if error:
         return error.splitlines()[0]
-    return f"The {IMAGE} image is missing (see konteyner32/)."
+    return f"The {IMAGE} image is missing (see container32/)."
 
 
 def container_ready():

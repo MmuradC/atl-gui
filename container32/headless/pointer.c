@@ -1,5 +1,5 @@
-/* Sanal fare: sürekli açık kalır, komutları /ekran/fare.fifo'dan okur.
- * m X Y = taşı, d = bas, u = bırak  (ekran 1280x720) */
+/* Virtual pointer: stays open and reads commands from /tmp/pointer.fifo.
+ * m X Y = move, d = press, u = release  (screen 1280x720) */
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -28,10 +28,10 @@ int main(void)
 		return 2;
 	struct zwlr_virtual_pointer_v1 *p = zwlr_virtual_pointer_manager_v1_create_virtual_pointer(mgr, NULL);
 	wl_display_roundtrip(dpy);
-	mkfifo("/tmp/fare.fifo", 0600);
+	mkfifo("/tmp/pointer.fifo", 0600);
 	uint32_t t = 1000;
 	for (;;) {
-		FILE *f = fopen("/tmp/fare.fifo", "r");
+		FILE *f = fopen("/tmp/pointer.fifo", "r");
 		char line[64];
 		while (f && fgets(line, sizeof line, f)) {
 			int x, y;

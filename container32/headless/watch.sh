@@ -16,7 +16,7 @@ end
 tbreak *$(addr 0xfd700)
 commands
 silent
-printf "nativeUpdate cagrildi\n"
+printf "nativeUpdate called\n"
 continue
 end
 break *$(addr 0xf4dd0)
@@ -25,8 +25,8 @@ silent
 printf "nativeResize %d x %d\n", *(int*)(\$esp+12), *(int*)(\$esp+16)
 continue
 end
-echo HAZIR\n
+echo READY\n
 continue
 EOF
 echo "pid=$pid base=$base"
-exec gdb -q -batch -x /tmp/g.cmd -p $pid > /ekran/gdb.log 2>&1
+exec gdb -q -batch -x /tmp/g.cmd -p $pid > /screen/gdb.log 2>&1

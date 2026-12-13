@@ -62,7 +62,7 @@ python3 -m unittest discover -s tests
 ## Documentation
 
 - [Changelog](CHANGELOG.md)
-- [32-bit container](konteyner32/README.md)
+- [32-bit container](container32/README.md)
 - [Security policy](SECURITY.md)
 
 ## Patched ATL
@@ -114,7 +114,7 @@ The same package name can never be used later with a different signature.
 Apps that only have 32-bit x86 libraries (such as Angry Birds) cannot run in the
 host's ATL. The launcher detects them and turns on **Run in the 32-bit container**,
 which needs `podman` and the `localhost/atl32` image (see
-[konteyner32/README.md](konteyner32/README.md)). Saves are kept per package in
+[container32/README.md](container32/README.md)). Saves are kept per package in
 `~/.local/share/atl-launcher/container-data/`.
 
 When an app fails, the output ends with a `[hint]` line for common causes (missing
