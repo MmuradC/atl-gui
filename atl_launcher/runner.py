@@ -99,6 +99,16 @@ def atl_command(files, width=None, height=None, sdk=None):
     return command + [str(file) for file in files]
 
 
+def _root_links():
+    """Recreates the host's /bin, /lib, /lib64 and /sbin links (they differ between distros)."""
+    args = []
+    for name in ("bin", "lib", "lib64", "sbin"):
+        path = Path("/") / name
+        if path.is_symlink():
+            args += ["--symlink", os.readlink(path), str(path)]
+    return args
+
+
 def sandbox_command(files, package, command, network=True, env=None,
                     build_dir=None, inbox=None):
     """Wraps [command] so it sees the system, its own home and its package only."""
@@ -114,8 +124,7 @@ def sandbox_command(files, package, command, network=True, env=None,
 
     args = [bwrap, "--die-with-parent", "--unshare-all", "--new-session", "--clearenv",
             "--ro-bind", "/usr", "/usr", "--ro-bind", "/etc", "/etc",
-            "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib",
-            "--symlink", "usr/lib", "/lib64", "--symlink", "usr/bin", "/sbin",
+            *_root_links(),
             "--proc", "/proc", "--dev", "/dev",
             "--dev-bind-try", "/dev/dri", "/dev/dri",
             "--ro-bind-try", "/sys", "/sys",
