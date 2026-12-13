@@ -28,4 +28,4 @@ jobs:
         run: |
           git clone https://gitlab.com/android_translation_layer/android_translation_layer.git atl
           git -C atl checkout -q "$(sed -n 's/^commit=\([0-9a-f]*\) .*/\1/p' build-atl.sh)"
-          for p in patches/*.patch; do git -C atl apply "$p" || { echo "does not apply: $p"; exit 1; }; done
+          for p in patches/*.patch; do git -C atl apply "$PWD/$p" || { echo "does not apply: $p"; exit 1; }; done
