@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/logo.png" alt="ATL GUI logo" width="128">
+</p>
+
 <h1 align="center">ATL GUI</h1>
 
 <p align="center">
