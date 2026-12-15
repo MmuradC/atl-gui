@@ -19,6 +19,7 @@
   <a href="#documentation">Documentation</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="SECURITY.md">Security</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a> ·
   <a href="#support">Support</a>
 </p>
 
@@ -77,6 +78,7 @@ python3 -m unittest discover -s tests
 ## Documentation
 
 - [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md)
 - [32-bit container](container32/README.md)
 - [Security policy](SECURITY.md)
 
@@ -139,6 +141,12 @@ When an app fails, the output ends with a `[hint]` line for common causes (missi
 native library, Google Play services, Android APIs ATL does not have yet).
 
 ## Support
+
+<p align="center">
+  <a href="https://kreosus.com/sn1per10n">
+    <img src="https://img.shields.io/badge/Support%20on%20Kreosus-MmuradC-e61a58?logo=kreosus&amp;logoColor=white" alt="Support on Kreosus">
+  </a>
+</p>
 
 You can support the project on [Kreosus](https://kreosus.com/sn1per10n).
 
