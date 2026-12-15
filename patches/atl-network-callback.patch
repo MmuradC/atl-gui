@@ -19,10 +19,20 @@ index 48905689..af6f626b 100644
  /*
   * Class:     android_net_ConnectivityManager
 diff --git a/src/api-impl-jni/net/android_net_ConnectivityManager.c b/src/api-impl-jni/net/android_net_ConnectivityManager.c
-index 94d9bf67..b21175c4 100644
+index 94d9bf67..aa64ba06 100644
 --- a/src/api-impl-jni/net/android_net_ConnectivityManager.c
 +++ b/src/api-impl-jni/net/android_net_ConnectivityManager.c
-@@ -27,7 +27,7 @@ static void on_network_changed(GNetworkMonitor *self, gboolean network_available
+@@ -19,15 +19,15 @@ static void on_network_changed(GNetworkMonitor *self, gboolean network_available
+ {
+ 	JNIEnv *env = get_jni_env();
+ 	if (network_available) {
+-		J__ConnectivityManager__NetworkCallback__onAvailable(env, callback, NULL);
++		J__ConnectivityManager__NetworkCallback__atlOnAvailable(env, callback);
+ 	} else {
+-		J__ConnectivityManager__NetworkCallback__onLost(env, callback, NULL);
++		J__ConnectivityManager__NetworkCallback__atlOnLost(env, callback);
+ 	}
+ 	if ((*env)->ExceptionCheck(env))
  		(*env)->ExceptionDescribe(env);
  }
  
@@ -32,10 +42,10 @@ index 94d9bf67..b21175c4 100644
  	g_signal_connect(g_network_monitor_get_default(), "network-changed", G_CALLBACK(on_network_changed), _REF(callback));
  }
 diff --git a/src/api-impl/android/net/ConnectivityManager.java b/src/api-impl/android/net/ConnectivityManager.java
-index dd9dd7e7..ef369610 100644
+index dd9dd7e7..1e2c1071 100644
 --- a/src/api-impl/android/net/ConnectivityManager.java
 +++ b/src/api-impl/android/net/ConnectivityManager.java
-@@ -2,17 +2,20 @@ package android.net;
+@@ -2,17 +2,33 @@ package android.net;
  
  import android.atl.annotation.Export;
  import android.os.Handler;
@@ -54,10 +64,23 @@ index dd9dd7e7..ef369610 100644
  		public void onLost(Network network) {}
 +
 +		public void onCapabilitiesChanged(Network network, NetworkCapabilities capabilities) {}
++
++		/* The native network monitor has no way to make a Java Network object,
++		 * and apps look at the argument (Kotlin adds a null check), so it calls
++		 * these and the real callback gets a proper object. */
++		@Export
++		public void atlOnAvailable() {
++			onAvailable(new Network());
++		}
++
++		@Export
++		public void atlOnLost() {
++			onLost(new Network());
++		}
  	}
  
  	public NetworkInfo getNetworkInfo(int networkType) {
-@@ -23,7 +26,34 @@ public class ConnectivityManager {
+@@ -23,7 +39,34 @@ public class ConnectivityManager {
  		return new NetworkInfo(nativeGetNetworkAvailable());
  	}
  
@@ -93,7 +116,7 @@ index dd9dd7e7..ef369610 100644
  
  	public void unregisterNetworkCallback(NetworkCallback callback) {}
  
-@@ -50,6 +80,10 @@ public class ConnectivityManager {
+@@ -50,6 +93,10 @@ public class ConnectivityManager {
  
  		NetworkCapabilities capabilities = new NetworkCapabilities();
  		capabilities.addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
@@ -104,7 +127,7 @@ index dd9dd7e7..ef369610 100644
  
  		if (!isActiveNetworkMetered())
  			capabilities.addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
-@@ -59,9 +93,14 @@ public class ConnectivityManager {
+@@ -59,9 +106,14 @@ public class ConnectivityManager {
  		return capabilities;
  	}
  

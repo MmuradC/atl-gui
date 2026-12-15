@@ -1,0 +1,137 @@
+diff --git a/src/api-impl/android/app/ContextImpl.java b/src/api-impl/android/app/ContextImpl.java
+index ee1870f3..8648d055 100644
+--- a/src/api-impl/android/app/ContextImpl.java
++++ b/src/api-impl/android/app/ContextImpl.java
+@@ -24,6 +24,7 @@ import android.media.AudioManager;
+ import android.media.MediaRouter;
+ import android.net.ConnectivityManager;
+ import android.net.Uri;
++import android.net.nsd.NsdManager;
+ import android.net.wifi.WifiManager;
+ import android.os.*;
+ import android.os.storage.StorageManager;
+@@ -212,6 +213,8 @@ public final class ContextImpl extends Context {
+ 				return new BatteryManager();
+ 			case "download":
+ 				return new DownloadManager();
++			case "servicediscovery":
++				return new NsdManager();
+ 			default:
+ 				Slog.e(TAG, "!!!!!!! getSystemService: case >" + name + "< is not implemented yet");
+ 				return null;
+diff --git a/src/api-impl/android/net/nsd/NsdManager.java b/src/api-impl/android/net/nsd/NsdManager.java
+index 5c90f393..0808e259 100644
+--- a/src/api-impl/android/net/nsd/NsdManager.java
++++ b/src/api-impl/android/net/nsd/NsdManager.java
+@@ -1,4 +1,71 @@
+ package android.net.nsd;
+ 
++import android.util.Log;
++import java.util.concurrent.Executor;
++
++/** Stub: no service is actually advertised or discovered. */
+ public class NsdManager {
++	private static final String TAG = "NsdManager";
++
++	public static final int DISCOVERY_STARTED = 0;
++	public static final int DISCOVERY_STOPPED = 1;
++	public static final int SERVICE_FOUND = 2;
++	public static final int SERVICE_LOST = 3;
++	public static final int FAILURE_ALREADY_ACTIVE = 3;
++	public static final int FAILURE_INTERNAL_ERROR = 0;
++	public static final int FAILURE_MAX_LIMIT = 4;
++	public static final int PROTOCOL_DNS_SD = 1;
++
++	public interface RegistrationListener {
++		void onServiceRegistered(NsdServiceInfo serviceInfo);
++		void onRegistrationFailed(NsdServiceInfo serviceInfo, int errorCode);
++		void onServiceUnregistered(NsdServiceInfo serviceInfo);
++		void onUnregistrationFailed(NsdServiceInfo serviceInfo, int errorCode);
++	}
++
++	public interface DiscoveryListener {
++		void onDiscoveryStarted(String regType);
++		void onServiceFound(NsdServiceInfo serviceInfo);
++		void onServiceLost(NsdServiceInfo serviceInfo);
++		void onDiscoveryStopped(String serviceType);
++		void onStartDiscoveryFailed(String serviceType, int errorCode);
++		void onStopDiscoveryFailed(String serviceType, int errorCode);
++	}
++
++	public interface ResolveListener {
++		void onResolveFailed(NsdServiceInfo serviceInfo, int errorCode);
++		void onServiceResolved(NsdServiceInfo serviceInfo);
++	}
++
++	public interface ServiceInfoCallback {
++		void onServiceUpdated(NsdServiceInfo serviceInfo);
++		void onServiceLost();
++		void onServiceInfoCallbackRegistrationFailed(int errorCode);
++		void onServiceInfoCallbackUnregistered();
++	}
++
++	public void registerService(NsdServiceInfo serviceInfo, int protocolType, RegistrationListener listener) {
++		Log.w(TAG, "registerService is not supported");
++	}
++
++	public void unregisterService(RegistrationListener listener) {
++	}
++
++	public void discoverServices(String serviceType, int protocolType, DiscoveryListener listener) {
++		Log.w(TAG, "discoverServices is not supported");
++	}
++
++	public void stopServiceDiscovery(DiscoveryListener listener) {
++	}
++
++	public void resolveService(NsdServiceInfo serviceInfo, ResolveListener listener) {
++		Log.w(TAG, "resolveService is not supported");
++	}
++
++	public void registerServiceInfoCallback(NsdServiceInfo serviceInfo, Executor executor, ServiceInfoCallback callback) {
++		Log.w(TAG, "registerServiceInfoCallback is not supported");
++	}
++
++	public void unregisterServiceInfoCallback(ServiceInfoCallback callback) {
++	}
+ }
+diff --git a/src/api-impl/android/net/nsd/NsdServiceInfo.java b/src/api-impl/android/net/nsd/NsdServiceInfo.java
+new file mode 100644
+index 00000000..e4cd68d6
+--- /dev/null
++++ b/src/api-impl/android/net/nsd/NsdServiceInfo.java
+@@ -0,0 +1,34 @@
++package android.net.nsd;
++
++import java.net.InetAddress;
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++
++/** Stub: only holds the fields an app sets. */
++public class NsdServiceInfo {
++	private String serviceName;
++	private String serviceType;
++	private int port;
++	private InetAddress host;
++	private List<InetAddress> hostAddresses = new ArrayList<>();
++	private Map<String, byte[]> attributes = new HashMap<>();
++
++	public NsdServiceInfo() {
++	}
++
++	public String getServiceName() { return serviceName; }
++	public void setServiceName(String name) { serviceName = name; }
++	public String getServiceType() { return serviceType; }
++	public void setServiceType(String type) { serviceType = type; }
++	public int getPort() { return port; }
++	public void setPort(int p) { port = p; }
++	public InetAddress getHost() { return host; }
++	public void setHost(InetAddress h) { host = h; }
++	public List<InetAddress> getHostAddresses() { return hostAddresses; }
++	public void setHostAddresses(List<InetAddress> addresses) { hostAddresses = addresses; }
++	public Map<String, byte[]> getAttributes() { return attributes; }
++	public void setAttribute(String key, byte[] value) { attributes.put(key, value); }
++	public void removeAttribute(String key) { attributes.remove(key); }
++}

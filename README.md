@@ -18,7 +18,8 @@
   <a href="#installation">Installation</a> ·
   <a href="#documentation">Documentation</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="SECURITY.md">Security</a>
+  <a href="SECURITY.md">Security</a> ·
+  <a href="#support">Support</a>
 </p>
 
 ## Description
@@ -87,7 +88,9 @@ in ATL GUI. The fixes:
 
 - Fragments added while a screen is being created no longer get an early `onStart`/`onResume`.
 - Added the missing `Context.bindService(Intent, int, Executor, ServiceConnection)`.
-- Network callbacks now report the current connection right away.
+- Network callbacks now report the current connection right away, and the network-changed
+  signal passes a real `Network` object instead of `null` (Kotlin null-checks crash on it).
+- `PackageManager.getInstalledApplications()` returns the app instead of `null`.
 - `PackageInstaller` sessions: the files to install are dropped into a folder.
   Only works when `ATL_PACKAGE_STAGING_DIR` is set.
 - The normal `INTERNET` permission is reported as granted.
@@ -99,6 +102,9 @@ in ATL GUI. The fixes:
   them, e.g. for an empty text field); other bad line numbers are logged instead of crashing.
 - A rectangle drawn with `Paint.Style.STROKE` is now an outline, not a filled box. Compose's
   `Modifier.border` covered text fields with a solid grey or white block.
+- Added stub `NsdManager` (with its listener interfaces) and `NsdServiceInfo`, and
+  `getSystemService("servicediscovery")`. Apps that only look these up at start-up no longer
+  crash with `NoClassDefFoundError: android.net.nsd.NsdManager$RegistrationListener`.
 
 ## Installing from inside an app
 
@@ -131,6 +137,10 @@ which needs `podman` and the `localhost/atl32` image (see
 
 When an app fails, the output ends with a `[hint]` line for common causes (missing
 native library, Google Play services, Android APIs ATL does not have yet).
+
+## Support
+
+You can support the project on [Kreosus](https://kreosus.com/sn1per10n).
 
 ## License
 

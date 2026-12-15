@@ -1,0 +1,15 @@
+diff --git a/src/api-impl/android/content/pm/PackageManager.java b/src/api-impl/android/content/pm/PackageManager.java
+--- a/src/api-impl/android/content/pm/PackageManager.java
++++ b/src/api-impl/android/content/pm/PackageManager.java
+@@ -2133,7 +2133,10 @@
+ 	 * @see #GET_UNINSTALLED_PACKAGES
+ 	 */
+ 	public List<ApplicationInfo> getInstalledApplications(int flags) {
+-		return null;
++		List<ApplicationInfo> ret = new ArrayList<ApplicationInfo>();
++		if (package_info != null && package_info.applicationInfo != null)
++			ret.add(package_info.applicationInfo);
++		return ret;
+ 	}
+ 
+ 	/**
